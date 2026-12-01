@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -104,3 +106,42 @@ class US1SignUpTests(TestCase):
         self.assertContains(resp, "Mara Quinn's Top 3")
         self.assertContains(resp, reverse("account_signup"))
         self.assertContains(resp, reverse("accounts:profile", args=["demo"]))
+
+
+class US1DoubleSubmitTests(TestCase):
+    """US-1: a double tap on "Create my diary" must never show a server error.
+
+    Two POSTs can both pass the form's "username is free" check before either saves.
+    We recreate that by inserting the user just before allauth's save runs.
+    """
+
+    DATA = {"email": "fan@example.com", "username": "iplay_4_fun",
+            "password1": "loud-guitars-42", "password2": "loud-guitars-42"}
+
+    def post_while_another_request_saves(self, email, password):
+        from allauth.account.adapter import DefaultAccountAdapter
+        from allauth.account.forms import BaseSignupForm
+
+        User.objects.create_user("iplay_4_fun", email, password)  # the other request already committed
+        # ...but this request ran its "is it free?" checks a moment before that commit.
+        with mock.patch.object(DefaultAccountAdapter, "clean_username", lambda adapter, value, shallow=False: value), \
+             mock.patch.object(BaseSignupForm, "validate_unique_email", lambda form, value: value):
+            return self.client.post(reverse("account_signup"), self.DATA)
+
+    def test_second_tap_by_the_same_person_lands_on_onboarding(self):
+        resp = self.post_while_another_request_saves("fan@example.com", "loud-guitars-42")
+        self.assertRedirects(resp, reverse("accounts:onboarding"), fetch_redirect_response=False)
+        self.assertEqual(User.objects.filter(username="iplay_4_fun").count(), 1)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), User.objects.get(username="iplay_4_fun").pk)
+
+    def test_username_taken_by_someone_else_at_the_same_moment_shows_an_error(self):
+        resp = self.post_while_another_request_saves("someone-else@example.com", "other-pass-99")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "That username was just taken")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_auth_forms_ignore_repeat_submits(self):
+        for name in ("account_signup", "account_login"):
+            resp = self.client.get(reverse(name))
+            self.assertContains(resp, "data-submit-once")
+            self.assertContains(resp, "data-busy-text=")
