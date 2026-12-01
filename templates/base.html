@@ -79,7 +79,7 @@
             <summary class="avatar avatar-sm cursor-pointer list-none" aria-label="Account menu">{{ user.profile.initials }}</summary>
             <ul class="menu absolute right-0 mt-2 w-56">
               <li><a href="{% url 'accounts:profile' user.username %}">Your profile</a></li>
-              <li><a href="{% url 'shows:top3' %}">Edit Top 3</a></li>
+              <li><a href="{% url 'shows:top3' %}">Pick your Top 3</a></li>
               <li><a href="{% url 'accounts:settings' %}" {% if here == 'settings' %}aria-current="page"{% endif %}>Settings</a></li>
               <li>
                 <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}

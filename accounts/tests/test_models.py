@@ -16,7 +16,7 @@ class ProfileModelTests(TestCase):
     def test_profile_is_created_with_every_user_us1(self):
         user = User.objects.create_user("newfan", "new@example.com", "pw-12345678")
         self.assertIsInstance(user.profile, Profile)
-        self.assertFalse(user.profile.is_private)
+        self.assertTrue(user.profile.is_private)  # new profiles start private (US-2)
         self.assertIsNotNone(user.profile.created_at)
 
     def test_one_profile_per_user(self):

@@ -17,6 +17,7 @@
     Not on setlist.fm? <a href="{% url 'shows:add_manual' %}" class="text-riso underline underline-offset-4">Add a show manually</a>.
     Want to set up your profile first? <a href="{% url 'accounts:settings' %}" class="text-riso underline underline-offset-4">Add a bio and city</a>.
   </p>
+  <p class="mt-4 text-sm text-haze">Your profile is private for now. When you want to share it, make it public in <a href="{% url 'accounts:settings' %}" class="text-lilac underline underline-offset-4">Settings</a>.</p>
   <p class="mt-10"><a href="{% url 'accounts:profile' user.username %}" class="text-haze underline underline-offset-4 hover:text-paper">Skip for now and go to my profile</a></p>
 </section>
 {% endblock %}

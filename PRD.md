@@ -43,7 +43,7 @@ Targets are starting assumptions to revisit after the first 50 users.
 | --- | --- | --- |
 | Concert-goer (core) | Goes to 5+ shows a year and has years of history | Fast backfill, ratings, a record that lasts |
 | New user | Just signed up with zero shows logged | A guided first log, plus value before any network exists |
-| Profile visitor | A friend opening a shared profile link | A readable public profile, Top 3 and map, no account needed |
+| Profile visitor | A friend opening a shared profile link (once the owner makes it public) | A readable, read-only profile, Top 3 and map, no account needed |
 | Admin / moderator | The team running the service | Remove abusive reviews and fix bad event data |
 
 V2 adds two meetup personas: the verified **host**, who creates a pre- or post-show meetup, and the **joiner**, who finds one and RSVPs. These replace the earlier "music lover" and "tailgater" stories.
@@ -79,8 +79,10 @@ Each story maps to a v1 feature. Acceptance criteria are written so a tester can
 
 - [ ] Profile shows avatar, display name, bio, home city and joined date
 - [ ] Stats show total shows, unique artists, unique venues and unique cities, updated when I log or delete a show
+- [ ] New profiles start private: only the owner can see the profile, diary and map
+- [ ] I can make my profile public in Settings, and switch it back to private
 - [ ] A logged-out visitor can view a public profile
-- [ ] I can set my profile to private, which hides it from logged-out visitors
+- [ ] Visitors to a public profile (logged out or logged in) can't edit anything on it; users can only edit their own profile, shows, ratings, reviews and Top 3
 
 ### F2 Search and log past shows
 

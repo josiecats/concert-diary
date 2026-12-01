@@ -120,7 +120,8 @@ A full Google sign-in with real credentials still needs one manual check. The te
 | US-2 | Profile shows avatar, display name, bio, home city, joined date | Pass | `test_us2_profile` (profile) |
 | US-2 | Stats show shows, artists, venues, cities; update on log or delete | Pass | `test_us2_profile`, `test_edit_clickthrough` (edit) |
 | US-2 | A logged-out visitor can view a public profile | Pass | `test_us2_profile` (profile) |
-| US-2 | I can set my profile to private | Pass | `test_us2_profile` |
+| US-2 | New profiles start private; I can make mine public in Settings | Pass | `test_us2_profile` (`US2PrivateByDefaultTests`), `test_models` |
+| US-2 | Visitors to a public profile can't edit anything on it | Pass | `test_us2_profile` (no edit controls), `test_us8_edit_delete` (404 for others) |
 | US-3 | Typing an artist name returns matching events, newest first | Pass | `test_us3_search` (search) |
 | US-3 | Year, venue and city filters narrow the results | Pass | `test_us3_search` |
 | US-3 | Each result shows artist, date, venue and city | Pass | `test_us3_search` |
@@ -161,6 +162,7 @@ There's no report button and no US-11 tests yet.
 
 ## Decisions made for the prototype
 
+- **Profiles start private** (changed from public-by-default on Dec 1, 2026). Owners make them public in Settings to share the link. Accounts created before then keep their setting. The demo users are public so the landing page has something to show.
 - **Private profiles** are visible to their owner only. Everyone else gets a "This profile is private" page, and the diary and map JSON return 403.
 - **The spoiler flag and tags are in the data model only.** `Attendance.review_has_spoilers` and the `Tag` model exist, but there's no UI for them yet. The 8 premade tags from the design are seeded by a migration. Custom tags are max 24 characters and unique per user, and nobody can attach another user's custom tag.
 - **The search page has a mini "Your map"**, so you can see a pin arrive as you log (US-4).
