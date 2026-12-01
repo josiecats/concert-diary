@@ -1,9 +1,10 @@
 from datetime import date
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from shows.models import Attendance
+from shows.models import Attendance, Event
 from shows.tests.factories import PASSWORD, log, make_event, make_user, make_venue
 
 
@@ -88,3 +89,36 @@ class US2PublicProfileTests(TestCase):
         self.assertEqual(self.client.get(reverse("shows:diary", args=["mara"])).status_code, 403)
         self.assertEqual(self.client.get(reverse("maps:venues", args=["mara"])).status_code, 403)
         self.assertEqual(Attendance.objects.count(), 1)
+
+
+class US2PrivateByDefaultTests(TestCase):
+    """US-2: new profiles start private; a public profile is read-only to everyone but its owner."""
+
+    def test_new_signups_start_private_and_hidden_from_logged_out_visitors(self):
+        self.client.post(reverse("account_signup"), {
+            "email": "new@example.com", "username": "newfan",
+            "password1": "loud-guitars-42", "password2": "loud-guitars-42",
+        })
+        self.assertTrue(get_user_model().objects.get(username="newfan").profile.is_private)
+        self.client.logout()
+        resp = self.client.get(reverse("accounts:profile", args=["newfan"]))
+        self.assertContains(resp, "This profile is private", status_code=403)
+        self.assertEqual(self.client.get(reverse("shows:diary", args=["newfan"])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("maps:venues", args=["newfan"])).status_code, 403)
+
+    def test_public_profile_has_no_edit_controls_for_visitors(self):
+        owner = make_user("mara", bio="Front-row optimist.")
+        basement = make_venue("Cayuga Street Basement", city="Ithaca", lat=None, lng=None, created_by=owner)
+        log(owner, make_event("Salt Lick Choir", basement, date(2024, 8, 30), source=Event.SOURCE_USER),
+            rating="4.0", review="Friend's band.", top3_rank=1)
+        pages = [reverse("accounts:profile", args=["mara"]), reverse("shows:diary", args=["mara"])]
+        make_user("riley")
+        for logged_in in (False, True):
+            if logged_in:
+                self.client.login(username="riley", password=PASSWORD)
+            for url in pages:
+                resp = self.client.get(url)
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, "Salt Lick Choir")
+                for control in ("Edit profile", "Edit Top 3", ">Edit<", "Fix location", "Rate and review"):
+                    self.assertNotContains(resp, control)

@@ -6,7 +6,8 @@
 {% block content %}
 {% if is_owner and profile.is_private %}
   <p class="mb-6 rounded-xl border border-rail bg-booth px-4 py-3 text-sm" role="note">
-    Only you can see this profile. <a href="{% url 'accounts:settings' %}" class="font-semibold text-lilac underline underline-offset-4">Change privacy</a>
+    Only you can see this profile. It's private until you choose to share it.
+    <a href="{% url 'accounts:settings' %}" class="font-semibold text-lilac underline underline-offset-4">Make it public in Settings</a>
   </p>
 {% endif %}
 

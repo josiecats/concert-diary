@@ -43,6 +43,11 @@ class US10MapTests(TestCase):
         self.assertIn(f'data-url="{self.json_url}"', html)
         self.assertIn("diary-map.js", html)
 
+    def test_map_page_lets_tile_requests_carry_our_origin_as_referer(self):
+        # OpenStreetMap blocks tile requests that arrive with no Referer.
+        resp = self.client.get(reverse("accounts:profile", args=["mara"]))
+        self.assertEqual(resp["Referrer-Policy"], "strict-origin-when-cross-origin")
+
     def test_shows_without_coordinates_are_listed_under_not_on_the_map(self):
         resp = self.client.get(reverse("accounts:profile", args=["mara"]))
         self.assertContains(resp, "Not on the map")

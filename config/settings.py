@@ -20,6 +20,9 @@ DEBUG = env("DEBUG", default=True)
 # "*" while developing, so a phone on the same Wi-Fi can open http://<your-mac's-IP>:8000.
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["*"] if DEBUG else ["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+# Django defaults to "same-origin", which sends no Referer to other sites. OpenStreetMap's tile
+# servers require one and block the map without it, so send just our origin (US-10).
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # Render sets RENDER_EXTERNAL_HOSTNAME (e.g. concert-diary.onrender.com) on every web service.
 RENDER_EXTERNAL_HOSTNAME = env("RENDER_EXTERNAL_HOSTNAME", default="")

@@ -101,6 +101,7 @@ class Command(BaseCommand):
         other.save()
         other.profile.display_name = "Riley Okafor"
         other.profile.home_city = "Brooklyn, NY"
+        other.profile.is_private = False  # public, so their reviews show on show pages
         other.profile.save()
         Attendance.objects.filter(user=other).delete()
         for setlist_id, rating, review, hidden in OTHER_LOGS:

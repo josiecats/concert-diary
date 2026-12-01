@@ -12,11 +12,12 @@ PASSWORD = "test-pass-123"
 
 
 def make_user(username="fan", **profile_fields):
+    """A user with a public profile unless is_private=True is passed. (Real sign-ups start private.)"""
     user = get_user_model().objects.create_user(username=username, email=f"{username}@example.com", password=PASSWORD)
-    if profile_fields:
-        for key, value in profile_fields.items():
-            setattr(user.profile, key, value)
-        user.profile.save()
+    profile_fields.setdefault("is_private", False)
+    for key, value in profile_fields.items():
+        setattr(user.profile, key, value)
+    user.profile.save()
     return user
 
 

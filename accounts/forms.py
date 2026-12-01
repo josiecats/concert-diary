@@ -16,7 +16,7 @@ class ProfileForm(forms.ModelForm):
         }
         help_texts = {
             "avatar_url": "Paste a link to a square image. Photo uploads come later.",
-            "is_private": "Only you will see your profile, diary and map.",
+            "is_private": "New profiles start private: only you see your profile, diary and map. Untick to share your link. Visitors can look but can't change anything.",
         }
         widgets = {
             "display_name": forms.TextInput(attrs={"class": "field", "autocomplete": "name"}),

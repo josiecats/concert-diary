@@ -13,8 +13,9 @@ class Profile(models.Model):
     avatar_url = models.URLField(blank=True)
     bio = models.TextField(max_length=500, blank=True, validators=[MaxLengthValidator(500)])
     home_city = models.CharField(max_length=120, blank=True)
+    # New accounts start private; the owner makes the profile public to share it (US-2).
     is_private = models.BooleanField(
-        default=False, help_text="Private profiles are visible only to their owner."
+        default=True, help_text="Private profiles are visible only to their owner."
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
