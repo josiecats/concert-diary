@@ -14,7 +14,7 @@
     <div class="mt-6">{% include "account/_google_button.html" %}</div>
     <p class="my-6 flex items-center gap-3 text-sm text-haze" aria-hidden="true"><span class="h-px flex-1 bg-rail"></span>or with email<span class="h-px flex-1 bg-rail"></span></p>
 
-    <form method="post" action="{% url 'account_signup' %}" class="space-y-4" novalidate>
+    <form method="post" action="{% url 'account_signup' %}" class="space-y-4" novalidate data-submit-once>
       {% csrf_token %}
       {% if form.non_field_errors %}<p class="rounded-xl border border-riso px-3 py-2 text-sm" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
       <div>
@@ -43,7 +43,7 @@
         {% for e in form.password2.errors %}<p id="password2-error" class="errorlist">{{ e }}</p>{% endfor %}
       </div>
       {% if redirect_field_value %}<input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">{% endif %}
-      <button type="submit" class="w-full btn">Create my diary</button>
+      <button type="submit" class="w-full btn" data-busy-text="Creating your diary…">Create my diary</button>
     </form>
   </section>
 </div>

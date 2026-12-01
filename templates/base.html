@@ -139,6 +139,37 @@
   </nav>
   {% endif %}
   {% endwith %}
+  <script>
+    // Forms marked data-submit-once ignore repeat submits, so a double tap on a slow
+    // connection can't send two sign-ups at once (US-1).
+    (function () {
+      document.addEventListener("submit", function (e) {
+        var form = e.target;
+        if (!form.hasAttribute("data-submit-once")) return;
+        if (form.dataset.submitting) { e.preventDefault(); return; }
+        form.dataset.submitting = "1";
+        form.setAttribute("aria-busy", "true");
+        form.querySelectorAll("[data-busy-text]").forEach(function (b) {
+          b.dataset.idleText = b.textContent;
+          b.textContent = b.dataset.busyText;
+          b.setAttribute("aria-disabled", "true");
+          b.style.opacity = "0.7";
+        });
+      });
+      // Coming back with the Back button restores the form from cache; make it usable again.
+      window.addEventListener("pageshow", function () {
+        document.querySelectorAll("form[data-submit-once]").forEach(function (form) {
+          delete form.dataset.submitting;
+          form.removeAttribute("aria-busy");
+          form.querySelectorAll("[data-busy-text]").forEach(function (b) {
+            if (b.dataset.idleText) b.textContent = b.dataset.idleText;
+            b.removeAttribute("aria-disabled");
+            b.style.opacity = "";
+          });
+        });
+      });
+    })();
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

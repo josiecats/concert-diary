@@ -1,6 +1,9 @@
+from allauth.account import views as allauth_views
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import authenticate, get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 
 from shows import top3
@@ -49,3 +52,28 @@ def settings_view(request):
 @login_required
 def onboarding(request):
     return render(request, "accounts/onboarding.html")
+
+
+class SignupView(allauth_views.SignupView):
+    """allauth's sign-up (US-1), safe against two submits racing for the same username.
+
+    The form checks the username is free, but a double tap on a slow server can send two
+    POSTs that both pass that check; the second then hits the database's unique constraint.
+    """
+
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                return super().form_valid(form)
+        except IntegrityError:
+            return self.duplicate_signup(form)
+
+    def duplicate_signup(self, form):
+        data = form.cleaned_data
+        user = authenticate(self.request, username=data.get("username"), password=data.get("password1"))
+        if user is not None and user.email.lower() == (data.get("email") or "").lower():
+            # Same person, second tap: their account was just created, so carry on.
+            login(self.request, user)
+            return redirect(settings.ACCOUNT_SIGNUP_REDIRECT_URL)
+        form.add_error("username", "That username was just taken. Please pick another one.")
+        return self.form_invalid(form)

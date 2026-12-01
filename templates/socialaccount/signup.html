@@ -5,7 +5,7 @@
   <h1 id="social-signup-heading" class="text-4xl font-bold tracking-tight">One last step</h1>
   <p class="mt-1 text-sm text-haze">You're signing up with {{ account.get_provider.name }}. Pick the username for your profile link.</p>
 
-  <form method="post" action="{% url 'socialaccount_signup' %}" class="mt-6 space-y-4" novalidate>
+  <form method="post" action="{% url 'socialaccount_signup' %}" class="mt-6 space-y-4" novalidate data-submit-once>
     {% csrf_token %}
     {% if form.non_field_errors %}<p class="rounded-xl border border-riso px-3 py-2 text-sm" role="alert">{{ form.non_field_errors.0 }}</p>{% endif %}
     {% if form.email %}
@@ -24,7 +24,7 @@
       {% for e in form.username.errors %}<p id="username-error" class="errorlist">{{ e }}</p>{% endfor %}
     </div>
     {{ redirect_field }}
-    <button type="submit" class="w-full btn">Create my diary</button>
+    <button type="submit" class="w-full btn" data-busy-text="Creating your diary…">Create my diary</button>
   </form>
 </section>
 {% endblock %}
