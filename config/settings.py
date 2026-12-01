@@ -15,7 +15,16 @@ env = environ.Env(
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
-SECRET_KEY = env("SECRET_KEY", default="dev-only-insecure-key-change-me")
+PLACEHOLDER = "YOUR_KEY_HERE"  # the value every secret has in .env.example
+
+
+def secret(name, default=""):
+    """Read a secret from the environment, treating the .env.example placeholder as unset."""
+    value = env(name, default=default)
+    return default if value == PLACEHOLDER else value
+
+
+SECRET_KEY = secret("SECRET_KEY", default="dev-only-insecure-key-change-me")
 DEBUG = env("DEBUG", default=True)
 # "*" while developing, so a phone on the same Wi-Fi can open http://<your-mac's-IP>:8000.
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["*"] if DEBUG else ["localhost", "127.0.0.1"])
@@ -118,8 +127,8 @@ ACCOUNT_LOGOUT_REDIRECT_URL = "/"
 
 # Google OAuth (US-1). Credentials come from .env only; with no client ID the
 # provider has no app, and the log-in/sign-up pages show a disabled button.
-GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
-GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET")
+GOOGLE_CLIENT_ID = secret("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = secret("GOOGLE_CLIENT_SECRET")
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
         "APPS": (
@@ -168,5 +177,5 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # setlist.fm: "mock" reads fixtures/demo_shows.json; "real" calls the API (not built yet).
 SETLISTFM_CLIENT = env("SETLISTFM_CLIENT")
-SETLISTFM_API_KEY = env("SETLISTFM_API_KEY")
+SETLISTFM_API_KEY = secret("SETLISTFM_API_KEY")
 DEMO_SHOWS_FIXTURE = BASE_DIR / "fixtures" / "demo_shows.json"
