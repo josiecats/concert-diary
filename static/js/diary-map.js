@@ -36,6 +36,7 @@
     var map = L.map(el, { scrollWheelZoom: false, worldCopyJump: true });
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
+      referrerPolicy: "strict-origin-when-cross-origin", // OSM tile policy needs a Referer
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
     map.setView([30, -30], 2);
