@@ -1,9 +1,12 @@
 import json
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.core.exceptions import ValidationError
+from django.core.files.storage import FileSystemStorage
+from django.http import FileResponse, HttpResponse
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
@@ -16,8 +19,9 @@ from accounts.access import visible_owner
 from services import geocoding, setlistfm
 
 from . import top3
+from . import media as media_rules
 from .forms import EntryForm, ManualShowForm, SearchForm
-from .models import RATING_CHOICES, REVIEW_MAX_LENGTH, Artist, Attendance, Event, Venue
+from .models import RATING_CHOICES, REVIEW_MAX_LENGTH, Artist, Attendance, EntryMedia, Event, Venue
 
 
 def _is_htmx(request):
@@ -98,7 +102,7 @@ def diary(request, username):
         year = int(request.GET.get("year", ""))
     except ValueError:
         year = None
-    entries = logs.order_by(*DIARY_SORTS[sort][1])
+    entries = logs.order_by(*DIARY_SORTS[sort][1]).prefetch_related("media")
     if year:
         entries = entries.filter(event__event_date__year=year)
 
@@ -245,6 +249,7 @@ def detail(request, event_id):
             Q(user__profile__is_private=False) | Q(user=request.user)
         )
     return render(request, "shows/detail.html", {
+        **(_media_context(mine) if mine else {}),
         "event": event,
         "att": mine,
         "other_reviews": others,
@@ -346,3 +351,111 @@ def delete(request, pk):
         return render(request, "shows/partials/delete_start.html", {"att": att})
     template = "shows/partials/delete_confirm.html" if _is_htmx(request) else "shows/delete.html"
     return render(request, template, {"att": att})
+
+
+# Photos and videos on an entry (US-14) ---------------------------------------------------
+
+# Refuse a request this big before reading it: several max-size videos at once is too much.
+MAX_UPLOAD_REQUEST_BYTES = 2 * media_rules.MAX_VIDEO_BYTES + 5 * 1024 * 1024
+
+
+def _media_context(att, **extra):
+    return {
+        "att": att,
+        "media": list(att.media.all()),
+        "media_editable": True,
+        "max_items": media_rules.MAX_ITEMS_PER_ENTRY,
+        "accept": media_rules.ACCEPT,
+        "max_photo_bytes": media_rules.MAX_PHOTO_BYTES,
+        "max_video_bytes": media_rules.MAX_VIDEO_BYTES,
+        "max_request_bytes": MAX_UPLOAD_REQUEST_BYTES,
+        "uploads_enabled": settings.MEDIA_UPLOADS_ENABLED,
+        **extra,
+    }
+
+
+def _media_response(request, att, errors=(), added=0, deleted=False):
+    if not _is_htmx(request):
+        for error in errors:
+            messages.error(request, error)
+        if added:
+            messages.success(request, f"Added {added} to your entry.")
+        return redirect("shows:detail", att.event_id)
+    status = 422 if errors and not added else 200
+    context = _media_context(att, errors=list(errors), added=added, deleted=deleted)
+    return render(request, "shows/partials/media_gallery.html", context, status=status)
+
+
+def _save_media(att, prepared):
+    item = EntryMedia(attendance=att, kind=prepared.kind, content_type=prepared.content_type,
+                      size=prepared.file.size, width=prepared.width, height=prepared.height)
+    item.file.save(f"media.{prepared.ext}", prepared.file, save=False)
+    if prepared.thumbnail is not None:
+        item.thumbnail.save(f"thumb.{prepared.ext}", prepared.thumbnail, save=False)
+    item.save()
+    return item
+
+
+@login_required
+@require_POST
+def media_upload(request, pk):
+    """Add photos or videos to one of your own entries."""
+    att = _own_attendance(request, pk)
+    if not settings.MEDIA_UPLOADS_ENABLED:
+        return _media_response(request, att, ["Photo and video uploads aren't set up on this server yet."])
+    try:
+        length = int(request.META.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        length = 0
+    if length > MAX_UPLOAD_REQUEST_BYTES:
+        return _media_response(request, att, [
+            f"That's too much for one upload. Add up to {MAX_UPLOAD_REQUEST_BYTES // 1048576} MB at a time."])
+
+    files = request.FILES.getlist("files")
+    if not files:
+        return _media_response(request, att, ["Choose a photo or video to add."])
+    errors = []
+    slots = media_rules.MAX_ITEMS_PER_ENTRY - att.media.count()
+    if len(files) > slots:
+        errors.append(f"An entry holds up to {media_rules.MAX_ITEMS_PER_ENTRY} photos and videos, "
+                      f"so only the first {max(slots, 0)} {'was' if slots == 1 else 'were'} added.")
+        files = files[:max(slots, 0)]
+    added = 0
+    for upload in files:
+        try:
+            prepared = media_rules.prepare_upload(upload)
+        except ValidationError as e:
+            errors.append(e.messages[0])
+            continue
+        _save_media(att, prepared)
+        added += 1
+    return _media_response(request, att, errors, added)
+
+
+@login_required
+@require_POST
+def media_delete(request, pk):
+    item = get_object_or_404(EntryMedia, pk=pk, attendance__user=request.user)
+    att = _own_attendance(request, item.attendance_id)
+    item.delete()  # post_delete removes the files from storage
+    if not _is_htmx(request):
+        messages.success(request, "Deleted from your entry.")
+    return _media_response(request, att, deleted=True)
+
+
+def media_file(request, pk, variant="full"):
+    """Serve a photo or video to people who can see the entry; everyone else gets a 404.
+
+    On R2 this redirects to a signed link that expires in an hour, so the bucket stays private.
+    """
+    item = get_object_or_404(EntryMedia.objects.select_related("attendance__user__profile"), pk=pk)
+    if not item.attendance.user.profile.visible_to(request.user):
+        raise Http404
+    f = item.thumbnail if variant == "thumb" and item.thumbnail else item.file
+    if isinstance(f.storage, FileSystemStorage):
+        resp = FileResponse(f.open("rb"), content_type=item.content_type)
+    else:
+        resp = redirect(f.url)
+    resp["Cache-Control"] = "private, max-age=300"
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp

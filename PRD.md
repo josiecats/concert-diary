@@ -50,7 +50,7 @@ V2 adds two meetup personas: the verified **host**, who creates a pre- or post-s
 
 ## V1 scope
 
-V1 ships six features, all free.
+V1 ships seven features, all free.
 
 | # | Feature | Summary |
 | --- | --- | --- |
@@ -60,8 +60,9 @@ V1 ships six features, all free.
 | F4 | Edit ratings and reviews | Change or delete a rating, review or the log itself at any time; show an "edited" timestamp |
 | F5 | Top 3 | Pick and order three logged shows that sit at the top of the profile |
 | F6 | Map | A pin per venue attended, sized by visit count, with the date and artist(s) in a popup |
+| F7 | Photos and videos | Add photos and short videos to a diary entry, kept with the night instead of only in the camera roll |
 
-**Out of v1:** meetups, social graph and feed, photo uploads, setlist.fm attendance import (a fast follow; see Risks).
+**Out of v1:** meetups, social graph and feed, setlist.fm attendance import (a fast follow; see Risks).
 
 ## User stories and acceptance criteria
 
@@ -146,6 +147,18 @@ Each story maps to a v1 feature. Acceptance criteria are written so a tester can
 - [ ] The map opens zoomed to fit all my pins
 - [ ] Shows without coordinates are listed under "Not on the map" with a fix-location option
 
+### F7 Photos and videos
+
+**US-14.** As a sentimental concert-goer, I want to add photos and videos to my diary entry so that I can store my memories somewhere other than my camera roll.
+
+- [ ] On my own entry I can add one or more photos (JPEG, PNG, WebP, HEIC) or videos (MP4, MOV, WebM), up to 10 per entry
+- [ ] Photos are up to 15 MB and videos up to 50 MB; files that are too big or not a photo/video are refused with a clear message, and the type is checked from the file itself, not its name
+- [ ] Photos are saved upright with location and camera metadata removed; iPhone HEIC photos are saved as JPEG
+- [ ] Photos and videos show on the show page, with small thumbnails on the diary row
+- [ ] I can delete any of my photos or videos; deleting the entry deletes its media
+- [ ] Media follows the profile's privacy setting: if someone can't see my profile, they can't load my media either
+- [ ] Files are stored in a private Cloudflare R2 bucket and served through short-lived signed links
+
 ### Admin
 
 **US-11.** As a moderator, I want to hide reported reviews so that public profiles stay safe.
@@ -155,7 +168,7 @@ Each story maps to a v1 feature. Acceptance criteria are written so a tester can
 
 ## Data model
 
-Seven tables in Postgres, plus a join table linking attendances to tags. Events, artists and venues are cached from setlist.fm the first time someone logs them, so later lookups skip the API.
+Eight tables in Postgres, plus a join table linking attendances to tags. Events, artists and venues are cached from setlist.fm the first time someone logs them, so later lookups skip the API.
 
 | Table | Key fields | Notes |
 | --- | --- | --- |
@@ -165,6 +178,7 @@ Seven tables in Postgres, plus a join table linking attendances to tags. Events,
 | events | id, setlistfm_id, artist_id, venue_id, event_date, tour_name, source | source = setlistfm or user |
 | attendances | id, user_id, event_id, rating, review, review_has_spoilers, top3_rank, created_at, updated_at | Unique on (user_id, event_id); top3_rank is 1 to 3 or null |
 | reports | id, attendance_id, reporter_id, reason, status | Moderation queue |
+| entry_media | id, attendance_id, kind, file, thumbnail, content_type, size, width, height, created_at | Photos/videos on an entry (US-14); files live in R2, deleted with the row |
 | tags | id, name, owner_id | owner_id null = premade tag (seeded); set = that user's custom tag. Names max 24 characters, unique per owner ignoring case. Linked to attendances many-to-many |
 
 V2 adds a `meetups` table (event_id, host_id, approx_location, starts_at, ends_at, visibility, expires_at) and `rsvps`.
@@ -183,6 +197,7 @@ The stack is chosen so one developer can ship v1 in Python: a single Django app 
 | Auth | Django auth + django-allauth (email + Google) | Sign-up, login, password reset and OAuth |
 | Moderation | Django admin | Review reports and hide reviews with little custom code (US-11) |
 | Map | Leaflet + OpenStreetMap tiles | Free, no key; reads venues from a JSON view |
+| Media storage | Cloudflare R2 via django-storages (S3 API); Pillow + pillow-heif for photos | Private bucket, no egress fees; signed links keep private profiles private (US-14) |
 | Geocoding | Mapbox Geocoding API | Turns venue name + city into exact lat/lng |
 | Show data | [setlist.fm API](https://api.setlist.fm/docs/1.0/index.html) | Search setlists by artist, date, venue, city |
 | Artist data | MusicBrainz | Canonical artist IDs and images |
@@ -191,7 +206,7 @@ The stack is chosen so one developer can ship v1 in Python: a single Django app 
 **Django apps**
 
 - `accounts`: profiles, sign-up, privacy setting
-- `shows`: Artist, Venue, Event, Attendance and Report models; search, log, review, edit, Top 3
+- `shows`: Artist, Venue, Event, Attendance, EntryMedia and Report models; search, log, review, edit, Top 3, photos and videos
 - `maps`: venue JSON endpoint and the map page
 
 If a mobile app comes later, add Django REST Framework so the same backend serves it.
