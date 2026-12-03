@@ -7,7 +7,7 @@ services:
     plan: free
     branch: main
     buildCommand: ./build.sh
-    startCommand: gunicorn config.wsgi:application --workers 2 --timeout 60
+    startCommand: gunicorn config.wsgi:application --workers 2 --timeout 120
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
@@ -29,6 +29,16 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: SETLISTFM_API_KEY
+        sync: false
+      # Photo and video uploads (US-14) go to a private Cloudflare R2 bucket.
+      # Uploads stay switched off until all four are set.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
         sync: false
 
 databases:

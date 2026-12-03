@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -6,7 +7,7 @@ from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
-from django.db.models.signals import m2m_changed
+from django.db.models.signals import m2m_changed, post_delete
 from django.dispatch import receiver
 
 REVIEW_MAX_LENGTH = 5000
@@ -215,3 +216,46 @@ class Report(models.Model):
 
     def __str__(self):
         return f"Report on {self.attendance_id} ({self.status})"
+
+
+def _media_path(instance, filename):
+    """Random file names: nothing about the original name (or the person) ends up in storage."""
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    return f"entries/{instance.attendance_id}/{uuid.uuid4().hex}.{ext}"
+
+
+class EntryMedia(models.Model):
+    """A photo or video attached to a diary entry (US-14). Visible to whoever can see the entry."""
+
+    PHOTO, VIDEO = "photo", "video"
+    KIND_CHOICES = [(PHOTO, "Photo"), (VIDEO, "Video")]
+
+    attendance = models.ForeignKey(Attendance, on_delete=models.CASCADE, related_name="media")
+    kind = models.CharField(max_length=5, choices=KIND_CHOICES)
+    file = models.FileField(upload_to=_media_path, max_length=200)
+    thumbnail = models.FileField(upload_to=_media_path, max_length=200, blank=True)  # photos only
+    content_type = models.CharField(max_length=40)
+    size = models.PositiveBigIntegerField(help_text="Bytes, as stored.")
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        verbose_name = "entry photo or video"
+        verbose_name_plural = "entry photos and videos"
+
+    def __str__(self):
+        return f"{self.get_kind_display()} on {self.attendance}"
+
+    @property
+    def is_photo(self):
+        return self.kind == self.PHOTO
+
+
+@receiver(post_delete, sender=EntryMedia)
+def delete_media_files(sender, instance, **kwargs):
+    """Removing a photo or video (or the whole entry, US-8) removes its files from storage too."""
+    for f in (instance.file, instance.thumbnail):
+        if f:
+            f.delete(save=False)

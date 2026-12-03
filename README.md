@@ -26,6 +26,7 @@ Open http://127.0.0.1:8000/u/demo/ to see the populated demo profile.
 - **Second user:** `riley` with the same password, so show pages have other fans' reviews.
 - **Resetting the demo:** `seed_demo` is safe to run again. It resets the demo diary and the demo password.
 - **Password-reset emails** print to the `runserver` console.
+- **Photos and videos (US-14)** are saved to `media_uploads/` locally (git-ignored) when the R2 settings are blank. Safari may not play videos served this way; they play from R2.
 - **Google sign-in (optional):** create an OAuth client in Google Cloud Console with the redirect URI `http://localhost:8000/accounts/google/login/callback/`, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. Without them, the Google button is shown disabled.
 
 ### Tests
@@ -84,6 +85,10 @@ Every push to `main` redeploys. Things to know about the free plan:
 - `SEED_DEMO=true` resets the demo users' diaries on each deploy. Other accounts aren't touched. Set it to `false` in the dashboard once real people are using it.
 - Password-reset emails aren't sent yet (the email backend prints to the logs).
 - **Google sign-in:** add `https://<your-app>.onrender.com/accounts/google/login/callback/` as a redirect URI in Google Cloud Console, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the Render dashboard.
+- **Photos and videos (US-14):** uploads stay off until Cloudflare R2 is set up:
+  1. In the Cloudflare dashboard, go to **R2 > Create bucket**. Keep it private (no public access or custom domain).
+  2. Under **R2 > Manage API tokens**, create a token with **Object Read & Write**, limited to that bucket.
+  3. In Render's **Environment** tab, set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_NAME`, then redeploy.
 - **Admin (US-11 moderation):** set `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL` and `DJANGO_SUPERUSER_PASSWORD` in the dashboard and redeploy. Then go to `/admin/`.
 
 Production settings come from environment variables: `DEBUG=False`, `SECRET_KEY` and `DATABASE_URL`. Render's hostname is added to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically. Static files are served by WhiteNoise, and the app runs under gunicorn.
@@ -160,6 +165,8 @@ A full Google sign-in with real credentials still needs one manual check. The te
 
 There's no report button and no US-11 tests yet.
 
+**US-14 (photos and videos)** was added after the six screens. `test_us14_media` covers every criterion in PRD.md: types and limits, metadata stripping, HEIC, the 10-item cap, owner-only upload and delete, privacy, and file cleanup. A browser check confirmed the upload progress, the client-side size check and the mobile layout.
+
 ## Decisions made for the prototype
 
 - **Profiles start private** (changed from public-by-default on Dec 1, 2026). Owners make them public in Settings to share the link. Accounts created before then keep their setting. The demo users are public so the landing page has something to show.
@@ -189,5 +196,6 @@ There's no report button and no US-11 tests yet.
 - On phones, a popup on the search page's mini-map can be clipped at the top edge.
 - Tailwind runs from the CDN, which is fine for a prototype. Switch to the Tailwind CLI for faster loads and no console warning.
 - The design's diary shows tag chips ("Wild crowd", "With friends"). Tags exist in the data model but have no UI yet, so the diary doesn't show them.
+- Videos keep their own metadata, which can include where they were recorded. Only photos are cleaned.
 - The Map tab links to the map on your profile. There's no separate full-screen map page yet.
 - Password reset and the other allauth pages work and use the app layout, but their forms aren't custom-styled.
