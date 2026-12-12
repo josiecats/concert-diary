@@ -1,0 +1,76 @@
+{% comment %}Photos and videos on a diary entry (US-14). Context from shows.views._media_context.{% endcomment %}
+<section id="media-{{ att.pk }}" aria-labelledby="media-heading-{{ att.pk }}">
+  <h3 id="media-heading-{{ att.pk }}" class="label">
+    Photos &amp; videos
+    {% if media %}<span class="font-normal text-haze">· {{ media|length }} of {{ max_items }}</span>{% endif %}
+  </h3>
+
+  {% if added %}<p class="text-sm text-lilac" role="status">Added {{ added }} to your entry.</p>{% endif %}
+  {% if deleted %}<p class="text-sm text-lilac" role="status">Deleted.</p>{% endif %}
+  {% if errors %}
+    <ul class="mb-3 space-y-1 rounded-xl border border-[#F0ABFC]/40 px-4 py-3 text-sm text-[#F0ABFC]" role="alert">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if media %}
+    <ul class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {% for m in media %}
+        <li class="relative overflow-hidden rounded-xl border border-white/10 bg-booth">
+          {% if m.is_photo %}
+            <a href="{% url 'shows:media' m.pk %}" target="_blank" rel="noopener" class="block">
+              <img src="{% url 'shows:media_thumb' m.pk %}" loading="lazy" class="aspect-square w-full object-cover"
+                   alt="Photo {{ forloop.counter }} from {{ att.event.artist.name }} at {{ att.event.venue.name }} (opens full size)">
+            </a>
+          {% else %}
+            <video controls playsinline preload="metadata" class="aspect-square w-full bg-black object-cover"
+                   aria-label="Video {{ forloop.counter }} from {{ att.event.artist.name }} at {{ att.event.venue.name }}">
+              <source src="{% url 'shows:media' m.pk %}" type="{{ m.content_type }}">
+              <a href="{% url 'shows:media' m.pk %}">Download the video</a>
+            </video>
+          {% endif %}
+          {% if media_editable %}
+            <form method="post" action="{% url 'shows:media_delete' m.pk %}" class="absolute right-2 top-2"
+                  hx-post="{% url 'shows:media_delete' m.pk %}" hx-target="#media-{{ att.pk }}" hx-swap="outerHTML"
+                  hx-confirm="Delete this {{ m.get_kind_display|lower }}? It can't be undone.">
+              {% csrf_token %}
+              <button type="submit" class="rounded-lg bg-black/65 px-2.5 py-1 text-xs font-semibold text-white hover:bg-black/85"
+                      aria-label="Delete {{ m.get_kind_display|lower }} {{ forloop.counter }}">Delete</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif not media_editable %}
+    <p class="text-haze">No photos or videos.</p>
+  {% endif %}
+
+  {% if media_editable %}
+    {% if not uploads_enabled %}
+      <p class="mt-3 rounded-xl border border-dashed border-white/15 p-4 text-sm text-haze">Photo and video uploads aren't set up on this server yet.</p>
+    {% elif media|length >= max_items %}
+      <p class="mt-3 text-sm text-haze">This entry has the maximum of {{ max_items }}. Delete one to add another.</p>
+    {% else %}
+      <form method="post" action="{% url 'shows:media_upload' att.pk %}" enctype="multipart/form-data"
+            hx-post="{% url 'shows:media_upload' att.pk %}" hx-encoding="multipart/form-data"
+            hx-target="#media-{{ att.pk }}" hx-swap="outerHTML" hx-disabled-elt="find button"
+            data-media-upload data-max-photo="{{ max_photo_bytes }}" data-max-video="{{ max_video_bytes }}"
+            data-max-request="{{ max_request_bytes }}"
+            class="mt-3 rounded-2xl border border-dashed border-white/20 p-4">
+        {% csrf_token %}
+        <label for="media-files-{{ att.pk }}" class="font-semibold">Add media</label>
+        <input id="media-files-{{ att.pk }}" name="files" type="file" multiple required accept="{{ accept }}"
+               aria-describedby="media-help-{{ att.pk }} media-check-{{ att.pk }}"
+               class="mt-2 block w-full text-sm text-haze file:mr-3 file:cursor-pointer file:rounded-xl file:border-0 file:bg-white file:px-4 file:py-2 file:font-semibold file:text-stage hover:file:bg-light">
+        <p id="media-help-{{ att.pk }}" class="mt-2 text-xs text-haze">
+          Photos up to 15 MB (JPEG, PNG, HEIC) and videos up to 50 MB (MP4, MOV, WebM).
+          Only people who can see this entry can see them.
+          Photos are saved without location data; videos keep whatever your phone recorded.
+        </p>
+        <p id="media-check-{{ att.pk }}" class="errorlist" role="alert" data-media-check></p>
+        <progress class="mt-3 hidden h-2 w-full" max="100" value="0" data-progress aria-label="Upload progress"></progress>
+        <button type="submit" class="btn btn-sm mt-3">Upload</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</section>

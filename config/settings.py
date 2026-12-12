@@ -146,9 +146,40 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
-# WhiteNoise serves static files in production (compressed, with cache-busting hashed names).
+# Photos and videos on diary entries (US-14). Cloudflare R2 (S3-compatible) when its keys are
+# set; otherwise a local folder, which is fine on your computer but wiped by every Render deploy.
+R2_ACCOUNT_ID = env("R2_ACCOUNT_ID", default="")
+R2_ACCESS_KEY_ID = env("R2_ACCESS_KEY_ID", default="")
+R2_SECRET_ACCESS_KEY = env("R2_SECRET_ACCESS_KEY", default="")
+R2_BUCKET_NAME = env("R2_BUCKET_NAME", default="")
+R2_CONFIGURED = all([R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME])
+MEDIA_ROOT = BASE_DIR / "media_uploads"
+MEDIA_URL = "/media-files/"  # never served directly: shows.views.media_file checks who may see each file
+# Uploads stay off in production until R2 is set up, so nobody loses files to a redeploy.
+MEDIA_UPLOADS_ENABLED = env.bool("MEDIA_UPLOADS_ENABLED", default=R2_CONFIGURED or DEBUG)
+
+if R2_CONFIGURED:
+    MEDIA_STORAGE = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": R2_BUCKET_NAME,
+            "endpoint_url": f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
+            "access_key": R2_ACCESS_KEY_ID,
+            "secret_key": R2_SECRET_ACCESS_KEY,
+            "region_name": "auto",
+            "signature_version": "s3v4",
+            "default_acl": None,          # the bucket stays private
+            "querystring_auth": True,     # every URL is signed...
+            "querystring_expire": 3600,   # ...and stops working after an hour
+            "file_overwrite": False,
+        },
+    }
+else:
+    MEDIA_STORAGE = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
+
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "default": MEDIA_STORAGE,
+    # WhiteNoise serves static files in production (compressed, with cache-busting hashed names).
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
         if DEBUG

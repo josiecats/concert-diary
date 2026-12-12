@@ -19,6 +19,11 @@ urlpatterns = [
     # Edit and delete (US-8)
     path("entries/<int:pk>/edit/", views.edit, name="edit"),
     path("entries/<int:pk>/delete/", views.delete, name="delete"),
+    # Photos and videos (US-14)
+    path("entries/<int:pk>/media/", views.media_upload, name="media_upload"),
+    path("media/<int:pk>/", views.media_file, name="media"),
+    path("media/<int:pk>/thumb/", views.media_file, {"variant": "thumb"}, name="media_thumb"),
+    path("media/<int:pk>/delete/", views.media_delete, name="media_delete"),
     # Top 3 (US-9)
     path("top3/", views.top3_view, name="top3"),
     path("top3/<int:pk>/add/", views.top3_add, name="top3_add"),

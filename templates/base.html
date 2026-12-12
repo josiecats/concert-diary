@@ -169,6 +169,45 @@
         });
       });
     })();
+
+    // Photo and video uploads (US-14): catch files that are too big before they upload,
+    // and show progress while a long video uploads on a phone connection.
+    (function () {
+      function mb(bytes) { return Math.round(bytes / 1048576) + " MB"; }
+      function size(bytes) { return (bytes / 1048576).toFixed(1) + " MB"; }
+      document.addEventListener("htmx:beforeRequest", function (e) {
+        var form = e.detail.elt;
+        if (!form.matches || !form.matches("form[data-media-upload]")) return;
+        var input = form.querySelector('input[type="file"]');
+        var check = form.querySelector("[data-media-check]");
+        var files = Array.prototype.slice.call(input.files || []);
+        var maxPhoto = +form.dataset.maxPhoto, maxVideo = +form.dataset.maxVideo, maxRequest = +form.dataset.maxRequest;
+        var problems = [], total = 0;
+        files.forEach(function (f) {
+          total += f.size;
+          var isVideo = /^video\//.test(f.type) || /\.(mov|mp4|m4v|webm)$/i.test(f.name);
+          var limit = isVideo ? maxVideo : maxPhoto;
+          if (f.size > limit) problems.push(f.name + " is " + size(f.size) + ". The limit is " + mb(limit) + ".");
+        });
+        if (!problems.length && total > maxRequest) {
+          problems.push("Those files add up to " + size(total) + ". Upload them in smaller batches (up to " + mb(maxRequest) + " at a time).");
+        }
+        if (problems.length) {
+          e.preventDefault();
+          check.textContent = problems.join(" ");
+          return;
+        }
+        check.textContent = "";
+        var bar = form.querySelector("[data-progress]");
+        if (bar) { bar.value = 0; bar.classList.remove("hidden"); }
+      });
+      document.addEventListener("htmx:xhr:progress", function (e) {
+        var form = e.detail.elt;
+        if (!form.matches || !form.matches("form[data-media-upload]") || !e.detail.lengthComputable) return;
+        var bar = form.querySelector("[data-progress]");
+        if (bar) bar.value = Math.round((e.detail.loaded / e.detail.total) * 100);
+      });
+    })();
   </script>
   {% block scripts %}{% endblock %}
 </body>

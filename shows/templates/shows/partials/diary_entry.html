@@ -22,6 +22,22 @@
         <p class="mt-1 text-xs text-marquee">Hidden from others by a moderator.</p>
       {% endif %}
     {% endif %}
+    {% with media=att.media.all %}{% if media %}
+      <ul class="mt-2 flex gap-1.5" aria-label="{{ media|length }} photo{{ media|length|pluralize }} and video{{ media|length|pluralize }}">
+        {% for m in media|slice:":4" %}
+          <li>
+            <a href="{% url 'shows:detail' att.event_id %}" aria-label="{% if m.is_photo %}Photo{% else %}Video{% endif %} {{ forloop.counter }} from {{ att.event.artist.name }}" class="block h-12 w-12 overflow-hidden rounded-lg border border-white/10 bg-booth">
+              {% if m.is_photo %}
+                <img src="{% url 'shows:media_thumb' m.pk %}" alt="" loading="lazy" class="h-full w-full object-cover">
+              {% else %}
+                <span class="grid h-full w-full place-items-center text-lilac"><svg viewBox="0 0 24 24" aria-hidden="true" class="h-5 w-5"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span class="sr-only">Video</span></span>
+              {% endif %}
+            </a>
+          </li>
+        {% endfor %}
+        {% if media|length > 4 %}<li class="grid h-12 w-12 place-items-center rounded-lg border border-white/10 text-sm text-haze">+{{ media|length|add:"-4" }}</li>{% endif %}
+      </ul>
+    {% endif %}{% endwith %}
     {% if is_owner %}
       <p class="mt-2 flex gap-4 text-sm">
         <a href="{% url 'shows:detail' att.event_id %}" class="text-lilac underline underline-offset-4">{% if att.rating or att.review %}View{% else %}Rate and review{% endif %}</a>

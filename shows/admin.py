@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 
-from .models import Artist, Attendance, Event, Report, Tag, Venue
+from .models import Artist, Attendance, EntryMedia, Event, Report, Tag, Venue
 
 
 @admin.register(Artist)
@@ -93,3 +93,14 @@ class ReportAdmin(admin.ModelAdmin):
     @admin.action(description="Dismiss report")
     def dismiss(self, request, queryset):
         queryset.update(status=Report.STATUS_DISMISSED)
+
+
+@admin.register(EntryMedia)
+class EntryMediaAdmin(admin.ModelAdmin):
+    """Uploaded photos and videos (US-14). Deleting one here also deletes its files (US-11)."""
+
+    list_display = ["attendance", "kind", "content_type", "size", "created_at"]
+    list_filter = ["kind"]
+    search_fields = ["attendance__user__username", "attendance__event__artist__name"]
+    raw_id_fields = ["attendance"]
+    readonly_fields = ["content_type", "size", "width", "height", "created_at"]
