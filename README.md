@@ -1,39 +1,64 @@
-# Concert Diary (v1 prototype)
+# Concert Diary
 
-Concert Diary, a "Letterboxd for concerts". It covers all six v1 screens from [PRD.md](PRD.md), built with Django templates, HTMX and Tailwind (CDN), styled to match the prototype in [design/](design/) (lilac/violet palette, Space Grotesk and Inter). It runs on mock setlist.fm data and makes no real API calls.
+## How to run it
 
-It works in any browser on a computer or phone. On a phone you can add it to your home screen and it opens full-screen like an app (see [Open it on your phone](#open-it-on-your-phone)).
+**What it is:** "Letterboxd for concerts": a web diary where music fans log the live shows they've been to, rate and review them, pick a Top 3, and see every venue on a map.
 
-This is milestone 2 in the PRD: the build you put in front of 5 users for the usability test.
+This is the v1 prototype from [PRD.md](PRD.md), built with Django, HTMX and Tailwind and styled to match the designs in [design/](design/). Show search runs on mock setlist.fm data, so it needs no API keys.
 
-## Setup
+### You need
+- Python 3.11 (3.11.9 is what production runs)
+- Git
+- No outside accounts. Google sign-in and cloud photo storage are optional, and the app works fully without them.
 
-You need Python 3.11.
-
-```bash
+### Get the code and install
+```
+git clone https://github.com/josiecats/concert-diary.git
+cd concert-diary
 python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt   # requirements.txt alone is what production installs
-cp .env.example .env          # defaults work; no API keys needed for the mock
-
-.venv/bin/python manage.py migrate
-.venv/bin/python manage.py seed_demo
-.venv/bin/python manage.py runserver
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env             # Windows: copy .env.example .env
+python manage.py migrate
+python manage.py seed_demo
 ```
+`seed_demo` loads the demo accounts and shows described under [Try it](#try-it).
 
-Open http://127.0.0.1:8000/u/demo/ to see the populated demo profile.
-
-- **Demo login:** username `demo`, password `demo12345`. This is Mara Quinn: 15 shows, ratings, 9 reviews, a Top 3, and one user-added show that isn't on the map yet.
-- **Second user:** `riley` with the same password, so show pages have other fans' reviews.
-- **Resetting the demo:** `seed_demo` is safe to run again. It resets the demo diary and the demo password.
-- **Password-reset emails** print to the `runserver` console.
-- **Photos and videos (US-14)** are saved to `media_uploads/` locally (git-ignored) when the R2 settings are blank. Safari may not play videos served this way; they play from R2.
-- **Google sign-in (optional):** create an OAuth client in Google Cloud Console with the redirect URI `http://localhost:8000/accounts/google/login/callback/`, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. Without them, the Google button is shown disabled.
-
-### Tests
-
-```bash
-.venv/bin/python manage.py test          # 151 tests
+### Secrets
 ```
+cp .env.example .env
+```
+Here is what each value is and where it comes from:
+
+- `SECRET_KEY`: Django's signing key. Any long random string works. Make one with `python -c "import secrets; print(secrets.token_urlsafe(50))"`. Locally it can stay `change-me`.
+- `DEBUG`: leave as `True` locally.
+- `SETLISTFM_CLIENT`: leave as `mock`. Search then reads the sample setlists in [fixtures/demo_shows.json](fixtures/demo_shows.json) instead of calling setlist.fm.
+- `SETLISTFM_API_KEY`: leave blank. In a later milestone it comes from your setlist.fm account under **Settings → API** (setlist.fm/settings/api). The mock doesn't use it.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (optional, for "Sign in with Google"): in Google Cloud Console go to **APIs & Services → Credentials → Create credentials → OAuth client ID**, choose *Web application*, and add `http://localhost:8000/accounts/google/login/callback/` as an authorized redirect URI. If these are blank, the Google button shows as disabled and email sign-up still works.
+- `DATABASE_URL` and `CACHE_URL` (optional, commented out): connection strings for PostgreSQL and Redis. Without them the app uses a local SQLite file and an in-memory cache.
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET_NAME` (optional, for photo and video storage in the cloud): in the Cloudflare dashboard, the account ID is shown on the **R2** overview page. Create a private bucket under **R2 → Create bucket**, then create a token with **Object Read & Write** under **R2 → Manage API tokens** for the key ID and secret. If these are blank, uploads are saved to the local `media_uploads/` folder instead.
+
+### Start it
+```
+python manage.py runserver
+```
+Then open http://localhost:8000.
+
+### Try it
+- **Demo account:** username `demo`, password `demo12345`. This is Mara Quinn, with 15 logged shows, ratings, 9 reviews, a Top 3, a venue map, and one user-added show that isn't on the map yet. Her public profile is at http://localhost:8000/u/demo/.
+- **Second account:** username `riley`, same password, so show pages have other fans' reviews.
+- **Make your own account:** click **Sign up** and use any email and password. No email is actually sent. Password-reset emails print in the terminal running the server.
+- **Sample data** is loaded by `python manage.py seed_demo` in the install step. Run it again at any time to reset the demo accounts.
+- **Things to search for:** the mock data has 25 setlists by 12 artists, including Mitski, Big Thief, Phoebe Bridgers, Radiohead and LCD Soundsystem. Searching for an artist not in [fixtures/demo_shows.json](fixtures/demo_shows.json) returns nothing. For those, use the **Add a show manually** link on the search page.
+- **Admin site** (moderation, US-11): run `python manage.py createsuperuser`, then go to http://localhost:8000/admin/.
+
+### Run the tests
+```
+python manage.py test
+```
+All 192 tests should pass in under a minute. They need no API keys or network access.
+
+## More about the tests
 
 Each user story has its own test file, with one test per acceptance criterion. Examples: `accounts/tests/test_us2_profile.py` and `shows/tests/test_us4_log.py`.
 
@@ -41,11 +66,12 @@ Model rules (constraints, validators, tags, deletes) are tested on their own in 
 
 Each screen also has a `*_clickthrough.py` test that uses the Django test client. It follows every link, sends HTMX requests, and checks that every control and button has an accessible name.
 
-### Browser checks
+### Browser checks (optional)
 
-Some things the Django test client can't see: layout at 375px and 1280px, the Leaflet map, and live HTMX swaps. Those are checked in a headless browser using the `webapp-testing` skill's server helper:
+Some things the Django test client can't see: layout at 375px and 1280px, the Leaflet map, and live HTMX swaps. Those are checked in a headless browser. This needs the extra packages in `requirements-dev.txt`:
 
 ```bash
+.venv/bin/pip install -r requirements-dev.txt
 .venv/bin/playwright install chromium    # first time only
 .venv/bin/python .claude/skills/webapp-testing/scripts/with_server.py \
   --server "exec $PWD/.venv/bin/python $PWD/manage.py runserver 127.0.0.1:8765 --noreload" --port 8765 \
